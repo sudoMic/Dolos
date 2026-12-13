@@ -226,16 +226,6 @@ scores:
 
 ---
 
-## Roadmap
-
-- [ ] Batch mode — analyze a directory of `.eml` files with aggregated summary report
-- [ ] Plugin architecture — modular check system producing structured facts
-- [ ] Rule engine — YAML-based detection rules operating on plugin-produced facts
-- [ ] LLM module — Ollama-first semantic analysis for BEC and pretexting detection
-- [ ] IOC export — IP/domain/URL/hash export for firewall and SIEM ingestion
-
----
-
 ## Dependencies
 
 | Library | Purpose |
