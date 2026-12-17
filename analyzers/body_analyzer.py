@@ -53,10 +53,11 @@ def analyze_body(body: dict) -> dict:
     """
     text = body.get("text", "")
     html = body.get("html", "")
+    subject = body.get("subject", "")
 
     urls = _extract_urls(text, html)
     resolved_urls = _resolve_urls(urls)
-    keyword_results = _keyword_scoring(text + " " + html)
+    keyword_results = _keyword_scoring(subject + " " + text + " " + html)
 
     anomalies = _collect_anomalies(resolved_urls, keyword_results)
 
