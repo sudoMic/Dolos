@@ -272,5 +272,5 @@ def _is_resource_url(url: str) -> bool:
     Exclude image and static asset URLs from VT lookup
     to avoid wasting API quota.
     """
-    extensions = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".css", ".woff")
-    return any(url.lower().endswith(ext) for ext in extensions)
+    from analyzers.body_analyzer import is_resource_url
+    return is_resource_url(url)

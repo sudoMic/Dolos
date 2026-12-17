@@ -14,16 +14,21 @@ CORPUS = Path(__file__).parent / "corpus"
 EXPECTED = {
     # phishing
     "test_phishing.eml":   "MALICIOUS",
-    "test_hard.eml":       "MALICIOUS",
+    # MALICIOUS only when the sample hosts are unreachable (+15 each): offline it is 55
+    "test_hard.eml":       "LIKELY_MALICIOUS",
     "test_homograph.eml":  "MALICIOUS",
     "test_subtle.eml":     "LIKELY_MALICIOUS",
     "test_pdf.eml":        "MALICIOUS",
+    "test_brand_domain.eml": "MALICIOUS",
+    "test_userinfo.eml":   "MALICIOUS",
     # benign
     "newsletter.eml":      "BENIGN",
     "invoice_pdf.eml":     "BENIGN",   # PDF with harmless OpenAction (page fit)
+    "brand_subdomains.eml": "BENIGN",  # real brand domains, subdomains and ccTLD variants
 }
 
-# No API calls in tests: results must not depend on keys, quotas or network
+# No network in tests: URLs are not resolved and no API is called, so results
+# never depend on keys, quotas, DNS or on the sample hosts being alive.
 NO_ENRICHMENT = {
     "ip_lookup": None,
     "attachment_hashes": [],
@@ -35,7 +40,7 @@ NO_ENRICHMENT = {
 def analyze(path: Path) -> dict:
     parsed = parse_eml(str(path))
     headers = analyze_headers(parsed["headers"])
-    body = analyze_body(parsed["body"])
+    body = analyze_body(parsed["body"], resolve=False)
     attachments = analyze_attachments(parsed["attachments"])
     return compute_score(headers, body, attachments, NO_ENRICHMENT)
 

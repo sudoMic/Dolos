@@ -1,0 +1,13 @@
+From: "Amazon" <ordini@mail.amazon.it>
+To: cliente@example.com
+Reply-To: assistenza@amazon.it
+Subject: Il tuo ordine e stato spedito
+Date: Thu, 12 Jun 2026 10:00:00 +0000
+Message-ID: <bs1@mail.amazon.it>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Received: from mail.amazon.it ([203.0.113.52]) by mx.example.com; Thu, 12 Jun 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=pass; dkim=pass; dmarc=pass
+
+Il pacco e in viaggio. Dettagli: https://www.amazon.it/gp/css/order-details
+Supporto: https://www.amazon.co.jp/help e https://aws.amazon.com/it/

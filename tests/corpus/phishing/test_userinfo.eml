@@ -1,0 +1,12 @@
+From: "Servizio Clienti" <info@example.org>
+To: cliente@example.com
+Subject: Documento in attesa
+Date: Thu, 12 Jun 2026 10:00:00 +0000
+Message-ID: <ui1@example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Received: from mail.example.org ([203.0.113.51]) by mx.example.com; Thu, 12 Jun 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=fail; dkim=fail; dmarc=fail
+
+Il tuo account sarà chiuso. Verifica le tue credenziali:
+https://www.paypal.com@secure-check.example.net/login

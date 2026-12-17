@@ -25,6 +25,7 @@ USAGE:
   python main.py email.eml --output html --save report.html
   python main.py email.eml --output json
   python main.py email.eml --no-enrichment
+  python main.py email.eml --no-enrichment --no-resolve   Fully offline
 
 OUTPUT FORMATS:
   cli   Colored text output in terminal (default)
@@ -59,7 +60,11 @@ NOTES:
                         help=".eml file to analyze (optional)")
     parser.add_argument("--output", choices=["cli", "html", "json"], default="cli")
     parser.add_argument("--save", metavar="PATH")
-    parser.add_argument("--no-enrichment", action="store_true")
+    parser.add_argument("--no-enrichment", action="store_true",
+                        help="Skip VirusTotal / AbuseIPDB / URLhaus lookups")
+    parser.add_argument("--no-resolve", action="store_true",
+                        help="Do not contact URLs found in the email (no redirect following; "
+                             "URLs are analyzed as written). Use it to stay fully offline.")
     parser.add_argument("--debug", action="store_true",
                         help="Show debug information")
 
@@ -93,8 +98,10 @@ NOTES:
     print("[*] Analyzing headers...", file=sys.stderr)
     header_analysis = analyze_headers(parsed["headers"])
 
+    if args.no_resolve:
+        print("[*] URL resolution skipped (--no-resolve)", file=sys.stderr)
     print("[*] Analyzing body...", file=sys.stderr)
-    body_analysis = analyze_body(parsed["body"])
+    body_analysis = analyze_body(parsed["body"], resolve=not args.no_resolve)
 
     print("[*] Analyzing attachments...", file=sys.stderr)
     attachment_analysis = analyze_attachments(parsed["attachments"])

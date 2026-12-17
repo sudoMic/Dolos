@@ -1,0 +1,12 @@
+From: "PayPal Pagamenti" <assistenza@paypal-pagamenti.com>
+To: cliente@example.com
+Subject: Verifica il tuo account PayPal
+Date: Thu, 12 Jun 2026 10:00:00 +0000
+Message-ID: <bd1@paypal-pagamenti.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Received: from mail.paypal-pagamenti.com ([203.0.113.50]) by mx.example.com; Thu, 12 Jun 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=pass; dkim=pass; dmarc=pass
+
+Abbiamo rilevato attività sospetta sul tuo conto. Accedi al tuo account entro 24 ore
+per evitare il blocco: https://amazon-rimborsi.com/paypal/login.

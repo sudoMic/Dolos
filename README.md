@@ -99,7 +99,7 @@ ABUSEIPDB_API_KEY=your_key_here
 
 ## Usage
 
-> **Warning:** the body analyzer performs live HTTP requests to follow redirects. Run Dolos in an isolated environment when analyzing real samples.
+> **Warning:** by default the body analyzer performs live HTTP requests to follow redirects, which contacts the (possibly malicious) hosts found in the email and tells them that someone opened the link. Run Dolos in an isolated environment when analyzing real samples, or use `--no-resolve` to skip it.
 
 ```bash
 # Analyze a single file (CLI output)
@@ -113,6 +113,12 @@ python3 main.py email.eml --output json
 
 # Skip external API calls
 python3 main.py email.eml --no-enrichment
+
+# Do not contact the URLs in the email (URLs are analyzed as written)
+python3 main.py email.eml --no-resolve
+
+# Fully offline: no redirect following, no API calls
+python3 main.py email.eml --no-enrichment --no-resolve
 
 # Debug mode
 python3 main.py email.eml --debug
@@ -154,7 +160,9 @@ The link is wrapped in a Safe Links–style redirect, but the real destination i
 python -m pytest tests/ -v
 ```
 
-Verdict tests run offline (no enrichment API calls) against a synthetic corpus in `tests/corpus/`: phishing samples (typosquatting, homograph, Reply-To lookalike, malicious PDF) and benign samples, including a PDF with a harmless `OpenAction`.
+Tests need no network: verdict tests analyze a synthetic corpus in `tests/corpus/` with URL resolution disabled and no enrichment, and the resolution tests replace `requests.get` with a fake. Results therefore do not depend on API keys, quotas, DNS or on the sample hosts being alive. The corpus holds phishing samples (typosquatting, homograph, brand words in domains, `user@host` URLs, Reply-To lookalike, malicious PDF) and benign samples, including a PDF with a harmless `OpenAction` and real brand domains with subdomains.
+
+Offline verdicts: `test_hard.eml` is `LIKELY_MALICIOUS` (55). With live resolution its dead sample hosts add `UNREACHABLE_URL` and push it to `MALICIOUS`.
 
 ---
 

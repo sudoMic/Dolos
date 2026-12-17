@@ -47,17 +47,30 @@ PHISHING_KEYWORDS = {
     "cryptocurrency": 10, "i hacked": 25, "i gained access": 20,
 }
 
-def analyze_body(body: dict) -> dict:
+# Static assets are not worth a request (and not worth API quota)
+RESOURCE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".css", ".woff", ".woff2")
+
+
+def is_resource_url(url: str) -> bool:
+    """True for image and static asset URLs (checked on the path, query ignored)."""
+    parts = _split_authority(url)
+    path = parts.path.lower() if parts else url.lower()
+    return path.endswith(RESOURCE_EXTENSIONS)
+
+
+def analyze_body(body: dict, resolve: bool = True) -> dict:
     """
     Analyze the email body and return extracted URLs,
     redirect results and keyword score.
+
+    With resolve=False no request is made: URLs are analyzed as written.
     """
     text = body.get("text", "")
     html = body.get("html", "")
     subject = body.get("subject", "")
 
     urls = _extract_urls(text, html)
-    resolved_urls = _resolve_urls(urls)
+    resolved_urls = _resolve_urls(urls, resolve=resolve)
     keyword_results = _keyword_scoring(subject + " " + text + " " + html)
 
     anomalies = _collect_anomalies(resolved_urls, keyword_results)
@@ -75,13 +88,14 @@ def _extract_urls(text: str, html: str) -> list:
     Uses regex for plain text, BeautifulSoup for HTML
     to also catch URLs hidden in tags.
     """
-    urls = set()
+    urls = {}  # dict keeps the order in which URLs appear (a set would shuffle it)
 
     # Regex for URLs in plain text
     url_pattern = re.compile(
         r'https?://[^\s<>"\'{}|\\^`\[\]]+'
     )
-    urls.update(url_pattern.findall(text))
+    for match in url_pattern.findall(text):
+        urls[_strip_trailing_punctuation(match)] = None
 
     # BeautifulSoup for HTML
     if html:
@@ -89,19 +103,35 @@ def _extract_urls(text: str, html: str) -> list:
         for tag in soup.find_all(["a", "img", "form", "iframe", "script"]):
             for attr in ["href", "src", "action"]:
                 val = tag.get(attr, "")
-                if val.startswith("http"):
-                    urls.add(val)
-    
+                if val.lower().startswith(("http://", "https://")):
+                    urls[val.strip()] = None
+
     # Extract URLs embedded in query parameters
-    extra = []
     for url in list(urls):
-        extra.extend(_extract_urls_from_params(url))
-    urls.update(extra)
+        for embedded in _extract_urls_from_params(url):
+            urls[embedded] = None
 
     return list(urls)
 
 
-def _resolve_urls(urls: list) -> list:
+def _strip_trailing_punctuation(url: str) -> str:
+    """
+    Drop sentence punctuation glued to a URL found in plain text
+    ("see http://x.com/a." or "(http://x.com/a)"). A closing parenthesis is kept
+    only when the URL itself contains the opening one.
+    """
+    while url:
+        last = url[-1]
+        if last in ".,;:!?'\"*":
+            url = url[:-1]
+        elif last == ")" and url.count("(") < url.count(")"):
+            url = url[:-1]
+        else:
+            break
+    return url
+
+
+def _resolve_urls(urls: list, resolve: bool = True) -> list:
     """
     Follow redirects for each URL and return the final destination.
     Detects and flags URL shorteners.
@@ -122,30 +152,44 @@ def _resolve_urls(urls: list) -> list:
             "error": None,
         }
 
-        try:
-            response = requests.get(
-                url,
-                headers=HEADERS,
-                timeout=REQUEST_TIMEOUT,
-                allow_redirects=True,
-                stream=True,  # don't download the body
-            )
-            # Redirect chain
-            chain = [r.url for r in response.history]
-            entry["redirect_chain"] = chain
-            entry["final"] = response.url
-            entry["final_domain"] = _extract_domain(response.url)
-
-        except requests.exceptions.Timeout:
-            entry["error"] = "timeout"
-        except requests.exceptions.ConnectionError:
-            entry["error"] = "connection_error"
-        except Exception as e:
-            entry["error"] = str(e)
+        if not resolve:
+            entry["resolved"] = False
+        elif is_resource_url(url):
+            entry["resolved"] = False
+            entry["skipped"] = "resource"
+        else:
+            entry["resolved"] = True
+            _follow_redirects(entry)
 
         resolved.append(entry)
 
     return resolved
+
+
+def _follow_redirects(entry: dict) -> None:
+    """Fill the entry with the redirect chain, or with an error label."""
+    try:
+        # the context manager closes the connection (stream=True keeps it open otherwise)
+        with requests.get(
+            entry["original"],
+            headers=HEADERS,
+            timeout=REQUEST_TIMEOUT,
+            allow_redirects=True,
+            stream=True,  # don't download the body
+        ) as response:
+            entry["redirect_chain"] = [r.url for r in response.history]
+            entry["final"] = response.url
+            entry["final_domain"] = _extract_domain(response.url)
+
+    except requests.exceptions.Timeout:
+        entry["error"] = "timeout"
+    except requests.exceptions.SSLError:
+        # certificate problem: the host answered, so it is not "unreachable"
+        entry["error"] = "ssl_error"
+    except requests.exceptions.ConnectionError:
+        entry["error"] = "connection_error"
+    except Exception as e:
+        entry["error"] = str(e)
 
 
 def _split_authority(url: str):
@@ -292,6 +336,14 @@ def _collect_anomalies(resolved_urls: list, keyword_results: dict) -> list:
                     "score": 15,
                 })
         
+        if url_data.get("error") == "ssl_error":
+            anomalies.append({
+                "type": "URL_SSL_ERROR",
+                "description": f"TLS certificate error: {url_data['original'][:80]}",
+                "severity": "low",
+                "score": 10,
+            })
+
         # user@host: the visible "host" before the @ is only a decoy
         if url_data.get("has_userinfo"):
             anomalies.append({
