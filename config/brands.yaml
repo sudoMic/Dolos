@@ -1,0 +1,49 @@
+# Brand registry used by the sender and URL lookalike checks.
+#
+# name:    the brand label compared with the registrable label of a domain
+# domains: registrable (eTLD+1) domains that legitimately belong to the brand
+#          (the first one is the primary domain shown in reports). A domain on one
+#          of these is never flagged as a lookalike of that brand.
+# neutral_domains: legitimate senders for many unrelated brands (mail providers,
+#          email service providers). Never flagged.
+
+brands:
+  - {name: paypal, domains: [paypal.com, paypal.it, paypal-communication.com]}
+  - {name: amazon, domains: [amazon.com, amazon.it, amazon.de, amazon.fr, amazon.es, amazon.co.uk, amazon.co.jp, amazon.ca, amazon.com.au, amazon.nl, amazonses.com]}
+  - {name: google, domains: [google.com, google.it, googlemail.com, gmail.com]}
+  - {name: microsoft, domains: [microsoft.com, microsoftonline.com, office.com, office365.com, live.com, outlook.com]}
+  - {name: apple, domains: [apple.com, icloud.com]}
+  - {name: netflix, domains: [netflix.com]}
+  - {name: instagram, domains: [instagram.com]}
+  - {name: facebook, domains: [facebook.com, facebookmail.com, fb.com, meta.com]}
+  - {name: linkedin, domains: [linkedin.com, licdn.com]}
+  - {name: twitter, domains: [twitter.com, x.com, t.co]}
+  - {name: x, domains: [x.com, twitter.com, t.co]}
+  - {name: bankofamerica, domains: [bankofamerica.com]}
+  - {name: chase, domains: [chase.com]}
+  - {name: wellsfargo, domains: [wellsfargo.com]}
+  - {name: ebay, domains: [ebay.com, ebay.it]}
+  - {name: dropbox, domains: [dropbox.com, dropboxmail.com]}
+  - {name: spotify, domains: [spotify.com]}
+  - {name: adobe, domains: [adobe.com]}
+  - {name: dhl, domains: [dhl.com, dhl.it, dhl.de]}
+  - {name: fedex, domains: [fedex.com]}
+  - {name: poste, domains: [poste.it, posteitaliane.it, postepay.it]}
+  - {name: unicredit, domains: [unicredit.it, unicreditgroup.eu]}
+  - {name: intesasanpaolo, domains: [intesasanpaolo.com, intesasanpaolo.it, intesa.it]}
+  - {name: fineco, domains: [fineco.it, finecobank.com]}
+
+# Domains that are legitimate senders for many unrelated brands (mail providers,
+# email service providers) or known lookalike-prone real sites. Never flagged.
+neutral_domains:
+  - chess.com
+  - sendgrid.com
+  - sendgrid.net
+  - mailchimp.com
+  - amazonses.com
+  - outlook.com
+  - gmail.com
+  - yahoo.com
+  - hotmail.com
+  - protonmail.com
+  - example.com

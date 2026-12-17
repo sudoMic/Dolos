@@ -1,8 +1,9 @@
 import re
 import requests
 from bs4 import BeautifulSoup
-from analyzers.header_analyzer import _check_typosquatting
-from urllib.parse import urlparse, parse_qs
+from analyzers.brands import check_brand_in_domain, check_typosquatting
+from analyzers.domains import parse_host
+from urllib.parse import parse_qs, unquote, urlsplit
 
 # Request timeout for HTTP calls
 REQUEST_TIMEOUT = 10
@@ -109,12 +110,13 @@ def _resolve_urls(urls: list) -> list:
 
     for url in urls:
         domain = _extract_domain(url)
-        is_shortener = domain in URL_SHORTENERS
+        is_shortener = _is_shortener(domain)
 
         entry = {
             "original": url,
             "final": url,
             "domain": domain,
+            "has_userinfo": _has_userinfo(url),
             "is_shortener": is_shortener,
             "redirect_chain": [],
             "error": None,
@@ -146,11 +148,59 @@ def _resolve_urls(urls: list) -> list:
     return resolved
 
 
-def _extract_domain(url: str) -> str:
+def _split_authority(url: str):
+    """
+    Split a URL the way a browser reads it: a backslash ends the authority like a slash.
+    Returns the SplitResult or None when the URL cannot be parsed.
+    """
+    scheme_end = url.find("://")
+    if scheme_end != -1:
+        head, rest = url[: scheme_end + 3], url[scheme_end + 3:]
+        cut = len(rest)
+        for ch in "/?#":
+            pos = rest.find(ch)
+            if pos != -1:
+                cut = min(cut, pos)
+        authority, tail = rest[:cut].replace("\\", "/"), rest[cut:]
+        slash = authority.find("/")
+        if slash != -1:
+            authority, tail = authority[:slash], authority[slash:] + tail
+        url = head + authority + tail
     try:
-        return urlparse(url).netloc.lower()
-    except Exception:
+        return urlsplit(url)
+    except ValueError:
+        return None
+
+
+def _extract_domain(url: str) -> str:
+    """
+    Hostname of a URL: no port, no user:password@, percent-escapes decoded,
+    punycode decoded, lowercase.
+    """
+    parts = _split_authority(url)
+    if parts is None:
         return ""
+    try:
+        hostname = parts.hostname
+    except ValueError:
+        return ""
+    if not hostname:
+        return ""
+    host = parse_host(unquote(hostname))
+    return host.name if host else hostname.lower()
+
+
+def _has_userinfo(url: str) -> bool:
+    """True for http://paypal.com@evil.com style URLs (the part before @ is not the host)."""
+    parts = _split_authority(url)
+    if parts is None:
+        return False
+    return "@" in parts.netloc
+
+
+def _is_shortener(domain: str) -> bool:
+    host = parse_host(domain)
+    return bool(host) and host.registrable_or_name in URL_SHORTENERS
 
 
 def _keyword_scoring(text: str) -> dict:
@@ -179,7 +229,7 @@ def _extract_urls_from_params(url: str) -> list:
     Extract URLs embedded in query parameters (e.g. ?url=http://..., ?redirect=http://...)
     """
     try:
-        parsed = urlparse(url)
+        parsed = urlsplit(url)
         params = parse_qs(parsed.query)
         embedded = []
         for key, values in params.items():
@@ -242,12 +292,31 @@ def _collect_anomalies(resolved_urls: list, keyword_results: dict) -> list:
                     "score": 15,
                 })
         
+        # user@host: the visible "host" before the @ is only a decoy
+        if url_data.get("has_userinfo"):
+            anomalies.append({
+                "type": "URL_USERINFO",
+                "description": f"URL with credentials-style prefix (real host is {original_domain}): {url_data['original'][:80]}",
+                "severity": "high",
+                "score": 30,
+            })
+
         # Homograph / typosquatting check on URL domain
         final_domain = url_data.get("final_domain") or original_domain
-        for check_domain in set([original_domain, final_domain]):
+        for check_domain in dict.fromkeys([original_domain, final_domain]):
             if not check_domain:
                 continue
-            squatting = _check_typosquatting(check_domain)
+            squatting = check_typosquatting(check_domain)
+            if not squatting:
+                brand = check_brand_in_domain(check_domain)
+                if brand:
+                    anomalies.append({
+                        "type": "URL_BRAND_IN_DOMAIN",
+                        "description": f"URL domain '{check_domain}' contains the brand '{brand[0]['name']}' but does not belong to it ({brand[0]['kind']})",
+                        "severity": "high",
+                        "score": 20,
+                    })
+                    break
             if squatting:
                 best = squatting[0]
                 is_homograph = best.get("homograph", False)

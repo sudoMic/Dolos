@@ -1,45 +1,19 @@
 import re
+
 from Levenshtein import distance as levenshtein_distance
 
-HOMOGLYPH_MAP = str.maketrans({
-    'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c',
-    'у': 'y', 'х': 'x', 'і': 'i', 'ѕ': 's', 'ԁ': 'd',
-})
-
-def _normalize_homoglyphs(s: str) -> str:
-    return s.translate(HOMOGLYPH_MAP)
-
-# Legitimate domains excluded from typosquatting check
-WHITELIST_DOMAINS = [
-    "chess.com", "sendgrid.com", "sendgrid.net", "mailchimp.com",
-    "amazonses.com", "outlook.com", "gmail.com", "yahoo.com",
-    "hotmail.com", "protonmail.com", "example.com"
-]
-
-# Common brands to compare for typosquatting
-KNOWN_BRANDS = [
-    "paypal.com", "amazon.com", "google.com", "microsoft.com",
-    "apple.com", "netflix.com", "instagram.com", "facebook.com",
-    "linkedin.com", "twitter.com", "x.com", "bankofamerica.com",
-    "chase.com", "wellsfargo.com", "ebay.com", "dropbox.com",
-    "spotify.com", "adobe.com", "dhl.com", "fedex.com",
-    "poste.it", "unicredit.it", "intesasanpaolo.com", "fineco.it",
-]
-
-# Maximum Levenshtein distance to flag a domain as suspicious
-TYPOSQUATTING_THRESHOLD = 3
+from analyzers.brands import (
+    check_brand_in_domain,
+    check_typosquatting,
+    max_distance,
+    registrable_domain,
+)
+from analyzers.domains import parse_host
 
 
-def _max_distance(base: str) -> int:
-    # Short names need a stricter limit, otherwise unrelated domains
-    # match (ups.com / ibm.com -> x.com, aol.com -> dhl.com)
-    if len(base) <= 3:
-        return 0
-    if len(base) <= 5:
-        return 1
-    if len(base) <= 8:
-        return 2
-    return TYPOSQUATTING_THRESHOLD
+# Kept under the old name: the body analyzer and external code import it
+_check_typosquatting = check_typosquatting
+_max_distance = max_distance
 
 
 def analyze_headers(headers: dict) -> dict:
@@ -113,7 +87,10 @@ def _analyze_sender(headers: dict) -> dict:
 
     return_path_domain = _extract_domain(return_path)
 
-    typosquatting = _check_typosquatting(from_domain)
+    typosquatting = check_typosquatting(from_domain)
+    brand_in_domain = [] if typosquatting else check_brand_in_domain(from_domain)
+    from_registrable = registrable_domain(from_domain) if from_domain else ""
+    reply_to_registrable = registrable_domain(reply_to_domain) if reply_to_domain else ""
 
     return {
         "display_name": display_name,
@@ -122,8 +99,12 @@ def _analyze_sender(headers: dict) -> dict:
         "reply_to_address": reply_to_address,
         "reply_to_domain": reply_to_domain,
         "return_path_domain": return_path_domain,
-        "reply_to_mismatch": reply_to_domain != from_domain and reply_to_domain != "",
+        "from_registrable": from_registrable,
+        "reply_to_registrable": reply_to_registrable,
+        # compared on the registrable domain: mail.example.com vs example.com is the same owner
+        "reply_to_mismatch": reply_to_registrable != from_registrable and reply_to_registrable != "",
         "typosquatting": typosquatting,
+        "brand_in_domain": brand_in_domain,
     }
 
 
@@ -144,60 +125,11 @@ def _extract_domain(address: str) -> str:
     Extract the domain from an email address or string containing @.
     """
     match = re.search(r"@([\w.\-]+)", address)
-    return match.group(1).lower() if match else ""
-
-
-# Suffixes to strip before comparison
-STRIP_SUFFIXES = ["-secure", "-login", "-verify", "-support", "-official",
-                  "-account", "-update", "-service", "-online", "-web",
-                  "-notifications", "-alert", "-confirm", "-help", "-center"]
-
-def _check_typosquatting(domain: str) -> list:
-    if not domain:
-        return []
-
-    if domain in WHITELIST_DOMAINS:
-        return []
-
-    # Extract base domain without TLD for more robust comparison
-    # e.g. "paypa1.com" → "paypa1", "paypal.com" → "paypal"
-    domain_base = domain.rsplit(".", 1)[0] if "." in domain else domain
-    
-    # Normalize homoglyphs before stripping suffixes
-    normalized = _normalize_homoglyphs(domain_base)
-    # Strip deceptive suffixes (multiple passes)
-    for suffix in STRIP_SUFFIXES:
-        while normalized.endswith(suffix):
-            normalized = normalized[: -len(suffix)]
-            
-    suspicious = []
-    
-    for brand in KNOWN_BRANDS:
-        if domain == brand:
-            return []  # Domain identical to brand — not typosquatting
-
-        brand_base = brand.rsplit(".", 1)[0]
-        
-        if normalized == brand_base and domain_base != brand_base:
-            suspicious.append({
-                "brand": brand,
-                "distance": 0,
-                # homograph only if lookalike characters were actually replaced,
-                # otherwise the match comes from suffix stripping (paypal-login)
-                "homograph": _normalize_homoglyphs(domain_base) != domain_base,
-            })
-            return suspicious
-        
-        dist = levenshtein_distance(normalized, brand_base)
-        if 0 < dist <= _max_distance(brand_base):
-            suspicious.append({
-                "brand": brand,
-                "distance": dist,
-            })
-
-    # Sort by distance ascending (most similar first)
-    suspicious.sort(key=lambda x: x["distance"])
-    return suspicious
+    if not match:
+        return ""
+    host = parse_host(match.group(1))
+    # punycode labels are decoded so that comparisons see what the user sees
+    return host.name if host else match.group(1).lower()
 
 
 def _analyze_received_chain(headers: dict) -> list:
@@ -284,9 +216,11 @@ def _collect_anomalies(results: dict) -> list:
         reply_domain = sender["reply_to_domain"]
         from_domain = sender["from_domain"]
 
-        reply_base = reply_domain.rsplit(".", 1)[0] if "." in reply_domain else reply_domain
-        from_base = from_domain.rsplit(".", 1)[0] if "." in from_domain else from_domain
-        is_lookalike = levenshtein_distance(reply_base, from_base) <= _max_distance(from_base)
+        reply_base = parse_host(sender["reply_to_registrable"])
+        from_base = parse_host(sender["from_registrable"])
+        reply_label = reply_base.registrable_label if reply_base else reply_domain
+        from_label = from_base.registrable_label if from_base else from_domain
+        is_lookalike = levenshtein_distance(reply_label, from_label) <= max_distance(from_label)
 
         if is_lookalike:
             anomalies.append({
@@ -311,6 +245,16 @@ def _collect_anomalies(results: dict) -> list:
             "description": f"Domain '{sender['from_domain']}' {'homograph attack' if is_homograph else 'similar'} to '{best['brand']}' (distance: {best['distance']})",
             "severity": "critical" if is_homograph else "high",
             "score": 40 if is_homograph else 25,
+        })
+
+    if sender.get("brand_in_domain"):
+        best = sender["brand_in_domain"][0]
+        anomalies.append({
+            "type": "BRAND_IN_DOMAIN",
+            "description": f"Sender domain '{sender['from_domain']}' contains the brand "
+                           f"'{best['name']}' but does not belong to it ({best['kind']})",
+            "severity": "high",
+            "score": 25,
         })
 
     return anomalies
