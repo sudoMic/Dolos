@@ -1,6 +1,8 @@
 import hashlib
+import io
 import magic
 import re
+import zipfile
 from pathlib import Path
 
 
@@ -8,7 +10,24 @@ from pathlib import Path
 HIGH_RISK_EXTENSIONS = {
     ".exe", ".dll", ".bat", ".cmd", ".ps1", ".vbs", ".js",
     ".jar", ".scr", ".pif", ".com", ".msi", ".hta",
+    # disk images and shortcuts: mounted or opened without Mark-of-the-Web / SmartScreen
+    # checks, and OneNote files that embed launchable scripts
+    ".iso", ".img", ".vhd", ".vhdx", ".lnk", ".one",
 }
+
+# Office formats that can carry macros (legacy OLE, OOXML macro-enabled, binary)
+MACRO_EXTENSIONS = (
+    ".doc", ".dot", ".docm", ".dotm",
+    ".xls", ".xlt", ".xlsm", ".xltm", ".xlsb",
+    ".ppt", ".pptm",
+)
+
+# Attachments whose markup is scanned for URLs like a message body
+HTML_EXTENSIONS = (".html", ".htm", ".xhtml", ".shtml", ".svg")
+MAX_HTML_BYTES = 2 * 1024 * 1024
+
+ZIP_MIMES = ("application/zip", "application/x-zip-compressed")
+MAX_ARCHIVE_MEMBERS = 500
 
 # Expected MIME types per extension — to detect mismatches
 MIME_EXTENSION_MAP = {
@@ -49,13 +68,18 @@ def analyze_attachments(attachments: list) -> dict:
             "high_risk_extension": _check_high_risk_extension(filename),
             "office_macros": None,
             "pdf_analysis": None,
+            "archive": None,
             "anomalies": [],
         }
 
         # Macro analysis for Office files
-        if result["declared_extension"] in (".doc", ".xls", ".ppt", ".docm", ".xlsm"):
+        if result["declared_extension"] in MACRO_EXTENSIONS:
             result["office_macros"] = _check_office_macros(payload, filename)
-        
+
+        # Archive contents: names only, nothing is extracted
+        if result["declared_extension"] == ".zip" or result["real_mime"] in ZIP_MIMES:
+            result["archive"] = _list_archive(payload)
+
         # PDF analysis
         if result["declared_extension"] == ".pdf":
             result["pdf_analysis"] = _check_pdf(payload, filename)
@@ -67,6 +91,28 @@ def analyze_attachments(attachments: list) -> dict:
         "count": len(results),
         "attachments": results,
     }
+
+
+def html_documents(attachments: list) -> list:
+    """
+    Markup of the HTML-like attachments (.html, .htm, .svg ...), decoded to text,
+    so that their links go through the same URL analysis as the message body.
+    HTML attachments are a common phishing carrier (credential-harvesting pages).
+    """
+    documents = []
+    for attachment in attachments:
+        payload = attachment.get("payload")
+        if not payload:
+            continue
+        if _get_extension(attachment.get("filename", "")) not in HTML_EXTENSIONS:
+            continue
+        payload = payload[:MAX_HTML_BYTES]
+        if payload.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = payload.decode("utf-16", errors="replace")
+        else:
+            text = payload.decode("utf-8-sig", errors="replace")
+        documents.append(text)
+    return documents
 
 
 def _compute_hashes(payload: bytes) -> dict:
@@ -114,6 +160,42 @@ def _check_double_extension(filename: str) -> bool:
 def _check_high_risk_extension(filename: str) -> bool:
     ext = _get_extension(filename)
     return ext in HIGH_RISK_EXTENSIONS
+
+
+def _list_archive(payload: bytes) -> dict:
+    """
+    List the members of a ZIP archive and apply the extension checks to each of them.
+    Only the central directory is read: nothing is decompressed, so a zip bomb
+    cannot hurt, and at most MAX_ARCHIVE_MEMBERS names are examined.
+    """
+    info = {"members": [], "member_count": 0, "truncated": False, "encrypted": False,
+            "flagged": [], "error": None}
+    try:
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            entries = archive.infolist()
+    except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError) as e:
+        info["error"] = f"unreadable archive: {e}"
+        return info
+
+    info["member_count"] = len(entries)
+    info["truncated"] = len(entries) > MAX_ARCHIVE_MEMBERS
+    for entry in entries[:MAX_ARCHIVE_MEMBERS]:
+        if entry.is_dir():
+            continue
+        name = entry.filename
+        encrypted = bool(entry.flag_bits & 0x1)
+        info["encrypted"] = info["encrypted"] or encrypted
+        member = {
+            "name": name,
+            "size_bytes": entry.file_size,
+            "encrypted": encrypted,
+            "high_risk_extension": _check_high_risk_extension(name),
+            "double_extension": _check_double_extension(name),
+        }
+        info["members"].append(member)
+        if member["high_risk_extension"] or member["double_extension"]:
+            info["flagged"].append(name)
+    return info
 
 
 def _check_office_macros(payload: bytes, filename: str) -> dict:
@@ -173,6 +255,32 @@ def _collect_anomalies(result: dict) -> list:
             "severity": "critical",
             "score": 40,
         })
+
+    # Members of an archive get the same extension checks as top-level attachments
+    archive = result.get("archive")
+    if archive:
+        for member in archive["members"]:
+            if member["high_risk_extension"]:
+                anomalies.append({
+                    "type": "ARCHIVE_HIGH_RISK_MEMBER",
+                    "description": f"High risk file inside {result['filename']}: {member['name']}",
+                    "severity": "critical",
+                    "score": 40,
+                })
+            elif member["double_extension"]:
+                anomalies.append({
+                    "type": "ARCHIVE_DOUBLE_EXTENSION",
+                    "description": f"Double extension inside {result['filename']}: {member['name']}",
+                    "severity": "high",
+                    "score": 30,
+                })
+        if archive["encrypted"]:
+            anomalies.append({
+                "type": "ENCRYPTED_ARCHIVE",
+                "description": f"Password-protected archive (contents cannot be inspected): {result['filename']}",
+                "severity": "medium",
+                "score": 15,
+            })
 
     # MIME mismatch — real type differs from declared extension
     declared_ext = result["declared_extension"]

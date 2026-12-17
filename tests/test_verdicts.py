@@ -6,7 +6,7 @@ from pathlib import Path
 from parser.eml_parser import parse_eml
 from analyzers.header_analyzer import analyze_headers
 from analyzers.body_analyzer import analyze_body
-from analyzers.attachment_analyzer import analyze_attachments
+from analyzers.attachment_analyzer import analyze_attachments, html_documents
 from scoring.scorer import compute_score
 
 CORPUS = Path(__file__).parent / "corpus"
@@ -21,6 +21,8 @@ EXPECTED = {
     "test_pdf.eml":        "MALICIOUS",
     "test_brand_domain.eml": "MALICIOUS",
     "test_userinfo.eml":   "MALICIOUS",
+    "test_html_attachment.eml": "MALICIOUS",
+    "test_zip_attachment.eml": "MALICIOUS",
     # benign
     "newsletter.eml":      "BENIGN",
     "invoice_pdf.eml":     "BENIGN",   # PDF with harmless OpenAction (page fit)
@@ -40,7 +42,8 @@ NO_ENRICHMENT = {
 def analyze(path: Path) -> dict:
     parsed = parse_eml(str(path))
     headers = analyze_headers(parsed["headers"])
-    body = analyze_body(parsed["body"], resolve=False)
+    body = analyze_body(parsed["body"], resolve=False,
+                        extra_html=html_documents(parsed["attachments"]))
     attachments = analyze_attachments(parsed["attachments"])
     return compute_score(headers, body, attachments, NO_ENRICHMENT)
 

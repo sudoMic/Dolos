@@ -1,0 +1,28 @@
+From: "Ufficio Fatture" <fatture@example.org>
+To: cliente@example.com
+Subject: Fattura in allegato
+Date: Fri, 12 Jun 2026 10:00:00 +0000
+Message-ID: <test_html_attachment.eml@example.org>
+Received: from mail.example.org ([203.0.113.60]) by mx.example.com; Thu, 12
+ Jun 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=softfail; dkim=fail; dmarc=fail
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============1515042153912195225=="
+
+--===============1515042153912195225==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Trovi la fattura in allegato.
+
+--===============1515042153912195225==
+Content-Type: text/html
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="fattura.html"
+MIME-Version: 1.0
+
+PGh0bWw+PGJvZHk+PHA+QWNjZWRpIHBlciBzY2FyaWNhcmUgbGEgZmF0dHVyYTwvcD48YSBocmVm
+PSJodHRwczovL3BheXBhbC1wYWdhbWVudGkuY29tL2ZhdHR1cmEiPkFwcmk8L2E+PC9ib2R5Pjwv
+aHRtbD4=
+
+--===============1515042153912195225==--

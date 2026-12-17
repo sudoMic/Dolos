@@ -518,6 +518,20 @@ TEMPLATE = """
                 </div>
                 {% endif %}
 
+                {% if att.archive %}
+                <div class="pdf-block">
+                    <div class="pdf-label">Archive — {{ att.archive.member_count }} file{% if att.archive.truncated %} (first {{ att.archive.members | length }} listed){% endif %}</div>
+                    {% if att.archive.error %}
+                    <div style="color:var(--muted);font-size:0.78rem;">{{ att.archive.error }}</div>
+                    {% endif %}
+                    {% for m in att.archive.members[:20] %}
+                    <div style="font-size:0.78rem;{% if m.high_risk_extension or m.double_extension %}color:var(--fail);{% else %}color:var(--muted);{% endif %}">
+                        {{ m.name }} · {{ m.size_bytes }} B{% if m.encrypted %} · encrypted{% endif %}{% if m.high_risk_extension %} · high-risk type{% elif m.double_extension %} · double extension{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
                 {% if att.pdf_analysis %}
                 <div class="pdf-block">
                     <div class="pdf-label">PDF analysis</div>

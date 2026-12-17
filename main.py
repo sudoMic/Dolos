@@ -6,7 +6,7 @@ from pathlib import Path
 from parser.eml_parser import parse_eml
 from analyzers.header_analyzer import analyze_headers
 from analyzers.body_analyzer import analyze_body
-from analyzers.attachment_analyzer import analyze_attachments
+from analyzers.attachment_analyzer import analyze_attachments, html_documents
 from enrichment.lookup import enrich_email
 from scoring.scorer import compute_score
 from output.report_html import generate_html_report
@@ -104,13 +104,14 @@ NOTES:
     print("[*] Analyzing headers...", file=sys.stderr)
     header_analysis = analyze_headers(parsed["headers"])
 
+    print("[*] Analyzing attachments...", file=sys.stderr)
+    attachment_analysis = analyze_attachments(parsed["attachments"])
+
     if args.no_resolve:
         print("[*] URL resolution skipped (--no-resolve)", file=sys.stderr)
     print("[*] Analyzing body...", file=sys.stderr)
-    body_analysis = analyze_body(parsed["body"], resolve=not args.no_resolve)
-
-    print("[*] Analyzing attachments...", file=sys.stderr)
-    attachment_analysis = analyze_attachments(parsed["attachments"])
+    body_analysis = analyze_body(parsed["body"], resolve=not args.no_resolve,
+                                 extra_html=html_documents(parsed["attachments"]))
 
     if args.no_enrichment:
         enrichment = {

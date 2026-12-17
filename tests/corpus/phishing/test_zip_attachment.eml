@@ -1,0 +1,30 @@
+From: "Ufficio Fatture" <fatture@example.org>
+To: cliente@example.com
+Subject: Documenti urgenti
+Date: Fri, 12 Jun 2026 10:00:00 +0000
+Message-ID: <test_zip_attachment.eml@example.org>
+Received: from mail.example.org ([203.0.113.60]) by mx.example.com; Thu, 12
+ Jun 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=softfail; dkim=fail; dmarc=fail
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============5526106656837393160=="
+
+--===============5526106656837393160==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Documenti in allegato, apri subito.
+
+--===============5526106656837393160==
+Content-Type: application/zip
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="documenti.zip"
+MIME-Version: 1.0
+
+UEsDBBQAAAAAAIKykV1dm7CPAgAAAAIAAAAPAAAAZmF0dHVyYS5wZGYuZXhlTVpQSwMEFAAAAAAA
+grKRXXFROu4EAAAABAAAAAsAAABsZWdnaW1pLnR4dGNpYW9QSwECFAMUAAAAAACCspFdXZuwjwIA
+AAACAAAADwAAAAAAAAAAAAAAgAEAAAAAZmF0dHVyYS5wZGYuZXhlUEsBAhQDFAAAAAAAgrKRXXFR
+Ou4EAAAABAAAAAsAAAAAAAAAAAAAAIABLwAAAGxlZ2dpbWkudHh0UEsFBgAAAAACAAIAdgAAAFwA
+AAAAAA==
+
+--===============5526106656837393160==--

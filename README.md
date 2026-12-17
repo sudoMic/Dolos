@@ -47,6 +47,10 @@ Each analyzer produces a list of anomalies with associated weights. The scorer a
 - High-risk extension flagging
 - MIME type vs declared extension mismatch
 - VBA macro detection in Office files ([oletools](https://github.com/decalage2/oletools))
+- HTML attachments (`.html`, `.htm`, `.svg`): their links go through the same URL analysis as the message body
+- ZIP archives: members are listed (central directory only, nothing is extracted) and checked for high-risk and double extensions; password-protected archives are flagged
+- High-risk extensions include disk images and shortcuts (`.iso`, `.img`, `.vhd`, `.vhdx`, `.lnk`) and OneNote (`.one`)
+- Macro scan covers `.doc .dot .docm .dotm .xls .xlt .xlsm .xltm .xlsb .ppt .pptm`
 - PDF analysis: JavaScript detection (JavaScript actions, document-level scripts, JS streams) and embedded URL extraction. `OpenAction`/`AA` alone is reported but not scored, since legitimate PDFs use it to set the initial page view ([pdfminer.six](https://github.com/pdfminer/pdfminer.six))
 
 ### Enrichment _(requires API keys)_

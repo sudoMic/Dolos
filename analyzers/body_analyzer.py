@@ -58,20 +58,26 @@ def is_resource_url(url: str) -> bool:
     return path.endswith(RESOURCE_EXTENSIONS)
 
 
-def analyze_body(body: dict, resolve: bool = True) -> dict:
+def analyze_body(body: dict, resolve: bool = True, extra_html: list = None) -> dict:
     """
     Analyze the email body and return extracted URLs,
     redirect results and keyword score.
 
     With resolve=False no request is made: URLs are analyzed as written.
+    extra_html: markup of HTML attachments, analyzed like the message's own HTML.
     """
     text = body.get("text", "")
     html = body.get("html", "")
     subject = body.get("subject", "")
 
+    extra_html = extra_html or []
     urls = _extract_urls(text, html)
+    for document in extra_html:
+        for url in _extract_urls("", document):
+            if url not in urls:
+                urls.append(url)
     resolved_urls = _resolve_urls(urls, resolve=resolve)
-    keyword_results = _keyword_scoring(subject + " " + text + " " + html)
+    keyword_results = _keyword_scoring(" ".join([subject, text, html] + extra_html))
 
     anomalies = _collect_anomalies(resolved_urls, keyword_results)
 
