@@ -214,9 +214,10 @@ dolos/
 `config/weights.yaml` — all values adjustable without modifying source code:
 
 ```yaml
+# Lowest score of each verdict band: 1-29 SUSPICIOUS, 30-59 LIKELY_MALICIOUS, 60+ MALICIOUS
 thresholds:
-  suspicious: 30
-  likely_malicious: 60
+  likely_malicious_min: 30
+  malicious_min: 60
 
 scores:
   SPF_FAIL: 15

@@ -1,6 +1,11 @@
+# Lowest score (inclusive) of each verdict band:
+#   0                      BENIGN
+#   1 .. likely_malicious_min-1   SUSPICIOUS
+#   likely_malicious_min .. malicious_min-1   LIKELY_MALICIOUS
+#   malicious_min .. 100   MALICIOUS
 thresholds:
-  suspicious: 30
-  likely_malicious: 60
+  likely_malicious_min: 30
+  malicious_min: 60
 
 scores:
   SPF_FAIL: 15

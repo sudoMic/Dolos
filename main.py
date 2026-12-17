@@ -12,7 +12,7 @@ from scoring.scorer import compute_score
 from output.report_html import generate_html_report
 from output.json_report import build_json
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 
 
 def main():

@@ -3,13 +3,12 @@ from jinja2 import Template
 
 TEMPLATE = """
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dolos — {{ filename }}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
 
         :root {
             --bg:        #080b10;
@@ -35,7 +34,7 @@ TEMPLATE = """
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             background: var(--bg);
             color: var(--text);
             padding: 40px 20px;
@@ -52,7 +51,7 @@ TEMPLATE = """
             margin-bottom: 32px;
         }
         .logo {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 1.1rem;
             font-weight: 700;
             color: var(--accent);
@@ -63,7 +62,7 @@ TEMPLATE = """
         .page-meta {
             font-size: 0.78rem;
             color: var(--muted);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
         }
 
         /* ── VERDICT ── */
@@ -90,7 +89,7 @@ TEMPLATE = """
             margin-bottom: 14px;
         }
         .verdict-label {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 1.6rem;
             font-weight: 700;
             color: var(--verdict-color);
@@ -117,12 +116,12 @@ TEMPLATE = """
             display: flex;
             justify-content: space-between;
             margin-top: 6px;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.72rem;
             color: var(--muted);
         }
         .score-num {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.82rem;
             color: var(--verdict-color);
         }
@@ -136,7 +135,7 @@ TEMPLATE = """
             margin-bottom: 16px;
         }
         .section-title {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.7rem;
             font-weight: 700;
             letter-spacing: 2px;
@@ -165,7 +164,7 @@ TEMPLATE = """
         .fv {
             color: var(--text);
             word-break: break-all;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.8rem;
         }
 
@@ -174,7 +173,7 @@ TEMPLATE = """
             display: inline-block;
             padding: 1px 7px;
             border-radius: 3px;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.72rem;
             font-weight: 700;
             letter-spacing: 0.5px;
@@ -200,7 +199,7 @@ TEMPLATE = """
         .anomaly-bar.medium   { background: var(--medium); }
         .anomaly-bar.low      { background: var(--low); }
         .anomaly-type {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.78rem;
             font-weight: 700;
             color: #fff;
@@ -208,7 +207,7 @@ TEMPLATE = """
         }
         .anomaly-desc { font-size: 0.8rem; color: var(--muted); }
         .anomaly-score {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.78rem;
             color: var(--muted);
             white-space: nowrap;
@@ -216,7 +215,7 @@ TEMPLATE = """
         }
         .sev-tag {
             display: inline-block;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.65rem;
             padding: 1px 5px;
             border-radius: 2px;
@@ -234,7 +233,7 @@ TEMPLATE = """
             background: var(--surface2);
             border-radius: 4px;
             margin-bottom: 8px;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.76rem;
         }
         .url-row:last-child { margin-bottom: 0; }
@@ -261,14 +260,14 @@ TEMPLATE = """
         }
         .attachment-block:last-child { margin-bottom: 0; }
         .att-name {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.82rem;
             font-weight: 700;
             color: #fff;
             margin-bottom: 10px;
         }
         .hash-row {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.72rem;
             color: var(--muted);
             word-break: break-all;
@@ -283,7 +282,7 @@ TEMPLATE = """
             border-top: 1px solid var(--border);
         }
         .pdf-label {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.7rem;
             color: var(--muted);
             letter-spacing: 1px;
@@ -291,13 +290,13 @@ TEMPLATE = """
             margin-bottom: 6px;
         }
         .pdf-flag {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.78rem;
             color: var(--critical);
             margin-bottom: 4px;
         }
         .pdf-url {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.74rem;
             color: var(--muted);
             word-break: break-all;
@@ -313,7 +312,7 @@ TEMPLATE = """
             padding: 8px 10px;
             background: var(--surface);
             border-radius: 4px;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.76rem;
         }
 
@@ -322,7 +321,7 @@ TEMPLATE = """
 
         /* ── NO ANOMALIES ── */
         .no-anomalies {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.85rem;
             color: var(--pass);
         }
@@ -331,7 +330,7 @@ TEMPLATE = """
         .footer {
             text-align: center;
             color: var(--muted);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
             font-size: 0.7rem;
             margin-top: 32px;
             letter-spacing: 1px;

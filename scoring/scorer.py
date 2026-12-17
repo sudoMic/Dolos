@@ -32,14 +32,17 @@ def compute_score(header_analysis, body_analysis, attachment_analysis, enrichmen
     raw_score = sum(a.get("score", 0) for a in all_anomalies)
     final_score = min(raw_score, 100)
 
-    t_suspicious = thresholds.get("suspicious", 30)
-    t_likely = thresholds.get("likely_malicious", 60)
+    # Lower bound (inclusive) of each verdict band. The legacy names are still read:
+    # "suspicious" meant "lowest score of LIKELY_MALICIOUS", not of SUSPICIOUS (which starts at 1),
+    # and "likely_malicious" meant "lowest score of MALICIOUS".
+    t_likely = thresholds.get("likely_malicious_min", thresholds.get("suspicious", 30))
+    t_malicious = thresholds.get("malicious_min", thresholds.get("likely_malicious", 60))
 
     if final_score == 0:
         verdict = "BENIGN"
-    elif final_score < t_suspicious:
-        verdict = "SUSPICIOUS"
     elif final_score < t_likely:
+        verdict = "SUSPICIOUS"
+    elif final_score < t_malicious:
         verdict = "LIKELY_MALICIOUS"
     else:
         verdict = "MALICIOUS"
