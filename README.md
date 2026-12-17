@@ -54,7 +54,7 @@ Each analyzer produces a list of anomalies with associated weights. The scorer a
 |---------|--------|
 | [VirusTotal](https://developers.virustotal.com/reference/overview) | URL and file hash reputation |
 | [AbuseIPDB](https://www.abuseipdb.com/api) | Sender IP reputation and abuse score |
-| [URLhaus](https://urlhaus-api.abuse.ch/) | Sender IP blacklist check |
+| [URLhaus](https://urlhaus-api.abuse.ch/) | Sender IP blacklist check (needs `URLHAUS_API_KEY`) |
 
 ### Scoring
 
@@ -93,7 +93,12 @@ Create a `.env` file in the project root:
 ```env
 VIRUSTOTAL_API_KEY=your_key_here
 ABUSEIPDB_API_KEY=your_key_here
+URLHAUS_API_KEY=your_key_here
 ```
+
+URLhaus requires an `Auth-Key` (free [abuse.ch](https://auth.abuse.ch/) account). A service whose key is missing is not queried and is shown as **not checked** in the CLI, HTML and JSON output, with a warning on stderr: a missing lookup is never reported as clean. Quota errors (VirusTotal free tier: 4 requests/minute) and rejected keys are reported the same way.
+
+**VirusTotal URL submission is opt-in.** By default Dolos only looks URLs up. A URL unknown to VirusTotal is reported as `not_found`. With `--vt-submit` it is also submitted for scanning, which hands the URL (it can contain the recipient's address or a tracking token) to a third party and makes it visible to VirusTotal's customers. Use it only on samples where that is acceptable.
 
 ---
 
@@ -108,7 +113,8 @@ python3 main.py email.eml
 # Full HTML report
 python3 main.py email.eml --output html --save report.html
 
-# JSON output for pipeline integration
+# JSON output for pipeline integration (verdict, anomalies, URLs with redirect
+# chains, keyword hits, Received chain, sender IP and an "iocs" block)
 python3 main.py email.eml --output json
 
 # Skip external API calls
@@ -119,6 +125,9 @@ python3 main.py email.eml --no-resolve
 
 # Fully offline: no redirect following, no API calls
 python3 main.py email.eml --no-enrichment --no-resolve
+
+# Also submit URLs unknown to VirusTotal for scanning (opt-in, see API Keys)
+python3 main.py email.eml --vt-submit
 
 # Debug mode
 python3 main.py email.eml --debug

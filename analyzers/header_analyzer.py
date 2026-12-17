@@ -1,3 +1,4 @@
+import ipaddress
 import re
 
 from Levenshtein import distance as levenshtein_distance
@@ -173,8 +174,16 @@ def _extract_received_timestamp(hop: str) -> str:
 
 
 def _extract_ip(hop: str) -> str:
-    match = re.search(r"\[(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\]", hop)
-    return match.group(1) if match else ""
+    """
+    First IP address (IPv4 or IPv6) written in square brackets in a Received hop,
+    e.g. [203.0.113.5] or [IPv6:2001:db8::1].
+    """
+    for candidate in re.findall(r"\[(?:IPv6:)?([0-9a-fA-F:.]+)\]", hop):
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            continue
+    return ""
 
 
 def _collect_anomalies(results: dict) -> list:

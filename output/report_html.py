@@ -424,19 +424,27 @@ TEMPLATE = """
             {% if enrichment.ip_lookup %}
             <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
                 <div class="field"><span class="fk">IP</span><span class="fv">{{ enrichment.ip_lookup.ip }}</span></div>
-                {% if enrichment.ip_lookup.abuseipdb.found %}
+                {% set ab = enrichment.ip_lookup.abuseipdb %}
                 <div class="field">
                     <span class="fk">AbuseIPDB</span>
-                    <span class="fv" style="color:{{ 'var(--fail)' if enrichment.ip_lookup.abuseipdb.abuse_confidence > 25 else 'var(--pass)' }};">
-                        {{ enrichment.ip_lookup.abuseipdb.abuse_confidence }}% · {{ enrichment.ip_lookup.abuseipdb.country }} · {{ enrichment.ip_lookup.abuseipdb.isp }}
+                    {% if ab.found %}
+                    <span class="fv" style="color:{{ 'var(--fail)' if ab.abuse_confidence > 25 else 'var(--pass)' }};">
+                        {{ ab.abuse_confidence }}% · {{ ab.country }} · {{ ab.isp }}
                     </span>
+                    {% else %}
+                    <span class="fv" style="color:var(--muted);">{{ 'not checked' if ab.status == 'not_checked' else ab.status | default('unknown') }}{% if ab.error %} ({{ ab.error }}){% elif ab.reason %} ({{ ab.reason }}){% endif %}</span>
+                    {% endif %}
                 </div>
-                {% endif %}
+                {% set uh = enrichment.ip_lookup.urlhaus %}
                 <div class="field">
                     <span class="fk">URLhaus</span>
-                    <span class="fv" style="color:{{ 'var(--fail)' if enrichment.ip_lookup.urlhaus.found else 'var(--pass)' }};">
-                        {{ 'FOUND' if enrichment.ip_lookup.urlhaus.found else 'Clean' }}
-                    </span>
+                    {% if uh.found %}
+                    <span class="fv" style="color:var(--fail);">FOUND · {{ uh.urls_count }} URL</span>
+                    {% elif uh.status == 'not_found' %}
+                    <span class="fv" style="color:var(--pass);">Clean</span>
+                    {% else %}
+                    <span class="fv" style="color:var(--muted);">{{ 'not checked' if uh.status == 'not_checked' else uh.status | default('unknown') }}{% if uh.error %} ({{ uh.error }}){% elif uh.reason %} ({{ uh.reason }}){% endif %}</span>
+                    {% endif %}
                 </div>
             </div>
             {% endif %}
@@ -469,9 +477,7 @@ TEMPLATE = """
                     {% elif vt.data.found %}
                     <span class="vt-clean">✓ VT: clean ({{ vt.data.total }} engine)</span>
                     {% elif vt.data.status is defined %}
-                    <span class="vt-muted">VT: {{ vt.data.status }}</span>
-                    {% elif vt.data.error is defined %}
-                    <span class="vt-muted">VT: {{ vt.data.error }}</span>
+                    <span class="vt-muted">VT: {{ 'not checked' if vt.data.status == 'not_checked' else vt.data.status }}{% if vt.data.error %} ({{ vt.data.error }}){% elif vt.data.reason %} ({{ vt.data.reason }}){% endif %}</span>
                     {% endif %}
                 </div>
                 {% endif %}
@@ -504,8 +510,10 @@ TEMPLATE = """
                     <span style="color:var(--fail);">▲ VT: {{ vt_att.data.malicious }}/{{ vt_att.data.total }} engines flagged this hash</span>
                     {% elif vt_att.data.found %}
                     <span style="color:var(--pass);">✓ VT: clean hash ({{ vt_att.data.total }} engine)</span>
-                    {% else %}
+                    {% elif vt_att.data.status == 'not_found' %}
                     <span style="color:var(--muted);">VT: hash not found in database</span>
+                    {% else %}
+                    <span style="color:var(--muted);">VT: {{ 'not checked' if vt_att.data.status == 'not_checked' else vt_att.data.status }}{% if vt_att.data.error %} ({{ vt_att.data.error }}){% elif vt_att.data.reason %} ({{ vt_att.data.reason }}){% endif %}</span>
                     {% endif %}
                 </div>
                 {% endif %}

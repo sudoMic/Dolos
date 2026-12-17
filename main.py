@@ -10,6 +10,7 @@ from analyzers.attachment_analyzer import analyze_attachments
 from enrichment.lookup import enrich_email
 from scoring.scorer import compute_score
 from output.report_html import generate_html_report
+from output.json_report import build_json
 
 VERSION = "1.1.1"
 
@@ -37,7 +38,9 @@ ANALYSIS MODULES:
   Body        URL extraction, redirect chain, phishing keyword scoring
   Attachments Magic bytes, MD5/SHA256 hashes, double extension, Office macros (oletools),
               PDF JavaScript and embedded URLs (pdfminer.six)
-  Enrichment  VirusTotal (hash + URL), AbuseIPDB (IP), URLhaus (IP)
+  Enrichment  VirusTotal (hash + URL), AbuseIPDB (IP), URLhaus (IP); needs API keys in .env.
+              A lookup without a key is reported as "not checked", never as clean.
+              Unknown URLs are sent to VirusTotal for scanning only with --vt-submit.
 
 SCORING:
   0           BENIGN           No anomalies detected
@@ -62,6 +65,9 @@ NOTES:
     parser.add_argument("--save", metavar="PATH")
     parser.add_argument("--no-enrichment", action="store_true",
                         help="Skip VirusTotal / AbuseIPDB / URLhaus lookups")
+    parser.add_argument("--vt-submit", action="store_true",
+                        help="Submit URLs unknown to VirusTotal for scanning (opt-in: the URL is "
+                             "handed to a third party and may identify the recipient)")
     parser.add_argument("--no-resolve", action="store_true",
                         help="Do not contact URLs found in the email (no redirect following; "
                              "URLs are analyzed as written). Use it to stay fully offline.")
@@ -112,11 +118,15 @@ NOTES:
             "attachment_hashes": [],
             "url_lookups": [],
             "anomalies": [],
+            "warnings": [],
         }
         print("[*] Enrichment skipped (--no-enrichment)", file=sys.stderr)
     else:
         print("[*] API enrichment...", file=sys.stderr)
-        enrichment = enrich_email(header_analysis, body_analysis, attachment_analysis)
+        enrichment = enrich_email(header_analysis, body_analysis, attachment_analysis,
+                                  vt_submit=args.vt_submit)
+        for warning in enrichment.get("warnings", []):
+            print(f"[!] {warning}", file=sys.stderr)
 
     print("[*] Scoring...", file=sys.stderr)
     score_result = compute_score(header_analysis, body_analysis, attachment_analysis, enrichment)
@@ -158,18 +168,8 @@ NOTES:
             print(html)
 
     elif args.output == "json":
-        output = {
-            "file": eml_path.name,
-            "score": score_result["score"],
-            "verdict": score_result["verdict"],
-            "anomalies": score_result["anomalies"],
-            "header": {
-                "authentication": header_analysis["authentication"],
-                "sender": header_analysis["sender"],
-            },
-            "enrichment": enrichment,
-            "attachments": attachment_analysis["attachments"],
-        }
+        output = build_json(eml_path.name, VERSION, parsed["headers"], header_analysis,
+                            body_analysis, attachment_analysis, enrichment, score_result)
         content = json.dumps(output, indent=2, ensure_ascii=False)
         if args.save:
             Path(args.save).write_text(content, encoding="utf-8")
